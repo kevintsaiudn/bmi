@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>脂肪肝測驗小學堂</title>
+    <style>
+        /* === 1. 顏色變數設定 === */
+        :root {
+            --primary-green: #2d5a27; /* 黑板綠：主題背景色 */
+            --chalk-white: #f5f5f5;   /* 粉筆白：主要文字與邊框色 */
+            --accent-yellow: #ffeb3b; /* 強調黃：重點按鈕或提示色 */
+        }
+
+        /* === 2. 基礎頁面排版 === */
+        body {
+            font-family: "Microsoft JhengHei", sans-serif;
+            background-color: #f0f0f0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        /* === 3. 測驗主容器設計 (黑板風格) === */
+        #quiz-container {
+            background-color: var(--primary-green);
+            color: var(--chalk-white);
+            padding: 30px;
+            border-radius: 15px;
+            border: 10px solid #8d6e63;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            width: 90%;
+            max-width: 600px;
+            text-align: center;
+            position: relative;
+        }
+
+        /* === 4. 題目與選項樣式 === */
+        .question-text {
+            font-size: 1.4rem;
+            margin-bottom: 25px;
+            line-height: 1.6;
+        }
+
+        .options-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        /* 選項按鈕的預設樣式 */
+        .option-btn {
+            background: transparent;
+            border: 2px solid var(--chalk-white);
+            color: var(--chalk-white);
+            padding: 12px 20px;
+            margin: 10px 0;
+            width: 100%;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 1.1rem;
+            transition: all 0.2s;
+        }
+
+        /* 選項按鈕 Hover 時的互動特效（disabled 後不觸發）*/
+        .option-btn:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.02);
+        }
+
+        /* 多選題：已勾選的選項高亮樣式 */
+        .option-btn.selected {
+            background: rgba(255, 235, 59, 0.3);
+            border-color: var(--accent-yellow);
+            color: var(--accent-yellow);
+            font-weight: bold;
+        }
+
+        /* 多選題的確認按鈕（放在選項下方）*/
+        .confirm-multi-btn {
+            display: block;
+            margin: 15px auto 0;
+        }
+
+        /* === 5. 解析回饋區塊 === */
+        #feedback {
+            display: none;
+            background: white;
+            color: #333;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            text-align: left;
+        }
+
+        /* 答對時的文字樣式 */
+        .feedback-correct {
+            color: #2e7d32;
+            font-weight: bold;
+        }
+
+        /* 答錯時的文字樣式 */
+        .feedback-wrong {
+            color: #c62828;
+            font-weight: bold;
+        }
+
+        /* 解析區條列式內容 */
+        #explanation-text ul {
+            margin: 0.5rem 0 0 1.25rem;
+            padding: 0;
+        }
+
+        #explanation-text li {
+            margin-bottom: 0.35rem;
+            line-height: 1.6;
+        }
+
+        /* === 6. 功能性按鈕與工具 === */
+        .next-btn {
+            background: var(--accent-yellow);
+            border: none;
+            padding: 10px 25px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+
+    <!-- GoatCounter 流量統計 -->
+    <script data-goatcounter="https://kevinudn.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+
+<body>
+
+    <!-- 測驗主容器 -->
+    <div id="quiz-container">
+
+        <!-- [區塊 1：進入頁 (Landing Page)] -->
+        <!-- 顯示首頁標題與開始按鈕 -->
+        <div id="intro-screen">
+            <h1>🎒 脂肪肝測驗小學堂</h1>
+            <p>你了解自己的肝臟嗎？快來挑戰測驗領取知識吧！</p>
+            <button class="option-btn" onclick="startQuiz()">開始測驗</button>
+        </div>
+
+        <!-- [區塊 2：測驗互動區 (Quiz Engine)] -->
+        <!-- 預設為隱藏狀態 (hidden)，開始測驗後才會顯示 -->
+        <div id="question-screen" class="hidden">
+            <!-- 顯示目前進度 (例如：1 / 3) -->
+            <p id="progress">1 / 3</p>
+
+            <!-- 題目文字顯示區 -->
+            <div class="question-text" id="q-text">題目載入中...</div>
+
+            <!-- 選項按鈕容器，由 JavaScript 動態生成按鈕 -->
+            <div class="options-list" id="options-container"></div>
+
+            <!-- 答題後的回饋區塊 (顯示正確/錯誤與原因解析) -->
+            <div id="feedback">
+                <p id="result-text"></p> <!-- 顯示 ⭕ 正確 / ❌ 錯誤 -->
+                <p id="explanation-text"></p> <!-- 顯示詳細原因解析 -->
+                <button class="next-btn" onclick="nextQuestion()">下一題</button>
+            </div>
+        </div>
+
+        <!-- [區塊 3：結果結算區 (Score Summary)] -->
+        <!-- 預設為隱藏狀態 (hidden)，測驗結束後顯示 -->
+        <div id="result-screen" class="hidden">
+            <h2>測驗結束！</h2>
+            <!-- 顯示最終得分與總結文字 -->
+            <p id="final-score"></p>
+            <!-- 透過 JS 函式重置狀態，來重新挑戰 -->
+            <button class="option-btn" onclick="resetQuiz()">重新挑戰</button>
+        </div>
+    </div>
+
+    <!-- 內部 JavaScript 邏輯 -->
+    <script>
+        // ==========================================
+        // 2. 測驗題目資料庫 (Data Definition)
+        //
+        // type:
+        //   'single'  - 單選，計入分數
+        //   'multi'   - 多選，計入分數
+        //     multiMode: 'anyOf' → anyCorrect 任一勾選即正確，wrongOptions 勾選則錯
+        //
+        // scoreable: true/false → 是否計入總分
+        // ==========================================
+        const quizData = [
+            {
+                type: 'multi',
+                scoreable: true,
+                multiMode: 'anyOf',
+                anyCorrect: [0, 1, 2],
+                wrongOptions: [3],
+                q: "Q1. 你曾聽過或知道與脂肪肝有關的健康風險？（可複選）",
+                options: [
+                    "A. 心血管疾病（心臟病、中風）",
+                    "B. 三高（糖尿病、高血壓、高血脂）",
+                    "C. 肝炎、肝纖維化或肝癌",
+                    "D. 不太清楚"
+                ],
+                reason: "正確答案：<br>A. 心血管疾病（心臟病、中風）<br>B. 三高（糖尿病、高血壓、高血脂）<br>C. 肝炎、肝纖維化或肝癌 ●原因：由於脂肪肝初期幾乎沒有明顯症狀，若未及早控制，可能進一步演變為慢性肝病、肝硬化，甚至肝癌，且脂肪肝、肥胖、三高、糖尿病與心血管疾病彼此互相影響、惡性循環，恐變為「心腎代謝症候群」（CKM）。"
+            },
+            {
+                type: 'single',
+                scoreable: true,
+                q: "Q2. 關於脂肪肝對健康的影響，下列哪一項說法最正確？",
+                options: [
+                    "A. 脂肪肝主要只影響肝臟，只要定期追蹤就好，不太需要擔心",
+                    "B. 只有出現明顯症狀（例如疲勞、肝指數異常）時，才代表需要處理",
+                    "C. 脂肪肝可能與三高、糖尿病與心血管疾病風險相關，還可能惡化為肝硬化或肝癌",
+                    "D. 脂肪肝大多只是飲食問題，調整生活就好，與慢性疾病無明顯關聯"
+                ],
+                correct: 2,
+                reason: "正確答案：C. 脂肪肝可能與三高、糖尿病與心血管疾病風險相關，還可能惡化為肝硬化或肝癌 ●原因：脂肪肝並非單一肝臟問題，而是全身代謝失衡的警訊。若同時合併高血壓、高血糖、高血脂或肥胖，代表身體代謝風險可能已經累積，並與心血管疾病、糖尿病等慢性病密切相關。此外，脂肪肝若持續惡化，可能演變為肝纖維化、肝硬化甚至肝癌，即使初期沒有症狀，也不代表可以忽視。"
+            },
+            {
+                type: 'single',
+                scoreable: true,
+                q: "Q3. 醫師說我的「肝指數偏高」，和脂肪肝有什麼關聯嗎？",
+                options: [
+                    "A. 肝指數偏高常常和脂肪肝有關，需進一步追蹤。",
+                    "B. 肝指數高只代表熬夜，和脂肪肝沒有關係。",
+                    "C. 如果沒有 B、C 型肝炎，肝指數高也不用太擔心。"
+                ],
+                correct: 0,
+                reason: "正確答案：A. 肝指數偏高常常和脂肪肝有關，需進一步追蹤 ●原因：肝指數(AST、ALT) 評估肝細胞受損與發炎程度的重要指標，而脂肪肝是導致肝指數異常的常見原因之一。脂肪肝初期通常無感，但若演變為「脂肪性肝炎」，肝臟會反覆發炎並釋放酵素，導致肝指數升高。若長期輕忽，恐進展至肝纖維化、肝硬化甚至肝癌，建議尋求專業醫療協助。"
+            },
+            {
+                type: 'single',
+                scoreable: true,
+                q: "Q4. 想要逆轉脂肪肝，下列哪一項說法是正確的？",
+                options: [
+                    "A. 一款具臨床實證的GLP-1藥物(與人類GLP-1相似度高達94%)取得代謝功能異常相關脂肪性肝炎適應症，同時能同步改善體重、血糖及心血管相關的代謝指標。",
+                    "B. 先吃保肝的保健食品，加上減重或運動就好。",
+                    "C. 只要體重正常，不需要在意是否有脂肪肝。"
+                ],
+                correct: 0,
+                reason: "正確答案：A. 一款具臨床實證的GLP-1藥物(與人類GLP-1相似度高達94%)，為衛福部核可取得代謝功能異常相關脂肪性肝炎適應症，同時能同步改善體重、血糖及心血管相關的代謝指標，成為患者治療新選擇。 ●原因：<ul><li>GLP-1在肝臟方面可改善脂肪堆積與發炎狀態，並反映於肝功能指數變化。</li><li>達到「非酒精性脂肪性肝炎（MASH）」改善</li><li>降低肝臟相關指數</li><li>2026年衛福部已核准GLP-1藥物用於治療代謝性脂肪肝炎，臨床研究顯示近7成患者可達成疾病緩解。</li></ul>"
+            }
+        ];
+
+        // 計算可計分題目總數（= 4）
+        const TOTAL_SCORE = quizData.filter(q => q.scoreable).length;
+
+        // ==========================================
+        // 3. 系統狀態變數 (State Variables)
+        // ==========================================
+        let currentQ = 0;
+        let score = 0;
+        let selectedMulti = [];
+
+        // ==========================================
+        // 4. 流程控制函式 (Core Functions)
+        // ==========================================
+
+        function startQuiz() {
+            if (window.goatcounter && window.goatcounter.count) {
+                window.goatcounter.count({
+                    path: 'quiz-started',
+                    title: '開始脂肪肝測驗',
+                    event: true,
+                });
+            }
+            document.getElementById('intro-screen').classList.add('hidden');
+            document.getElementById('question-screen').classList.remove('hidden');
+            showQuestion();
+        }
+
+        function showQuestion() {
+            const data = quizData[currentQ];
+            selectedMulti = [];
+
+            document.getElementById('progress').innerText = `${currentQ + 1} / ${quizData.length}`;
+            document.getElementById('q-text').innerText = data.q;
+            document.getElementById('feedback').style.display = 'none';
+
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+
+            if (data.type === 'multi') {
+                data.options.forEach((opt, index) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'option-btn';
+                    btn.innerText = opt;
+                    btn.dataset.index = index;
+                    btn.onclick = () => toggleMultiOption(btn, index);
+                    container.appendChild(btn);
+                });
+
+                const confirmBtn = document.createElement('button');
+                confirmBtn.id = 'confirm-multi-btn';
+                confirmBtn.className = 'next-btn confirm-multi-btn';
+                confirmBtn.innerText = '確認答案';
+                confirmBtn.onclick = () => checkMultiAnswer();
+                container.appendChild(confirmBtn);
+
+            } else {
+                data.options.forEach((opt, index) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'option-btn';
+                    btn.innerText = opt;
+                    btn.onclick = () => checkAnswer(index);
+                    container.appendChild(btn);
+                });
+            }
+        }
+
+        function toggleMultiOption(btn, index) {
+            const pos = selectedMulti.indexOf(index);
+            if (pos === -1) {
+                selectedMulti.push(index);
+                btn.classList.add('selected');
+            } else {
+                selectedMulti.splice(pos, 1);
+                btn.classList.remove('selected');
+            }
+        }
+
+        function checkMultiAnswer() {
+            const data = quizData[currentQ];
+
+            document.querySelectorAll('#options-container .option-btn').forEach(b => b.disabled = true);
+            document.getElementById('confirm-multi-btn').disabled = true;
+
+            let isCorrect;
+            if (data.multiMode === 'anyOf') {
+                const hasAnyCorrect = data.anyCorrect.some(i => selectedMulti.includes(i));
+                const hasWrong = (data.wrongOptions || []).some(i => selectedMulti.includes(i));
+                isCorrect = selectedMulti.length > 0 && hasAnyCorrect && !hasWrong;
+            } else {
+                const correctSorted = [...data.correct].sort().toString();
+                const selectedSorted = [...selectedMulti].sort().toString();
+                isCorrect = (correctSorted === selectedSorted);
+            }
+
+            if (isCorrect) {
+                score++;
+                showFeedback('⭕ 正確！', 'feedback-correct', data.reason);
+            } else {
+                showFeedback('❌ 答錯囉！', 'feedback-wrong', data.reason);
+            }
+        }
+
+        function checkAnswer(index) {
+            const data = quizData[currentQ];
+
+            document.querySelectorAll('#options-container .option-btn').forEach(b => b.disabled = true);
+
+            if (index === data.correct) {
+                score++;
+                showFeedback('⭕ 正確！', 'feedback-correct', data.reason);
+            } else {
+                showFeedback('❌ 答錯囉！', 'feedback-wrong', data.reason);
+            }
+        }
+
+        function showFeedback(resultLabel, cssClass, reason) {
+            const resultText = document.getElementById('result-text');
+            const explanationText = document.getElementById('explanation-text');
+
+            resultText.innerText = resultLabel;
+            resultText.className = cssClass;
+            explanationText.innerHTML = reason.replace('●原因：', '<br><br>●原因：');
+
+            document.getElementById('feedback').style.display = 'block';
+        }
+
+        function nextQuestion() {
+            currentQ++;
+            if (currentQ < quizData.length) {
+                showQuestion();
+            } else {
+                showResult();
+            }
+        }
+
+        function showResult() {
+            document.getElementById('question-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+
+            document.getElementById('final-score').innerText =
+                `您的得分：${score} / ${TOTAL_SCORE}\n記得定期檢查，守護肝臟健康！`;
+
+            if (window.goatcounter && window.goatcounter.count) {
+                window.goatcounter.count({
+                    path: `quiz-completed-${score}/${TOTAL_SCORE}`,
+                    title: `完成測驗（得分 ${score}/${TOTAL_SCORE}）`,
+                    event: true,
+                });
+            }
+        }
+
+        function resetQuiz() {
+            currentQ = 0;
+            score = 0;
+            selectedMulti = [];
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('intro-screen').classList.remove('hidden');
+        }
+    </script>
+
+</body>
+
+</html>
